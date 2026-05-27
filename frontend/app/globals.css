@@ -1,0 +1,249 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+
+    /* macOS-inspired palette */
+    --bg-base: 222 47% 5%;
+    --bg-elevated: 220 38% 10%;
+    --surface: 220 30% 14%;
+    --surface-strong: 220 30% 18%;
+    --border-subtle: 220 30% 22%;
+    --border-strong: 220 30% 30%;
+
+    --fg: 210 40% 98%;
+    --fg-muted: 215 20% 70%;
+    --fg-subtle: 215 18% 52%;
+
+    --accent: 217 92% 64%;
+    --accent-strong: 217 100% 70%;
+    --accent-foreground: 0 0% 100%;
+
+    --success: 142 76% 52%;
+    --warning: 38 95% 60%;
+    --danger: 0 84% 65%;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html,
+  body {
+    font-family:
+      ui-rounded,
+      -apple-system,
+      BlinkMacSystemFont,
+      "SF Pro Display",
+      "SF Pro Text",
+      "Segoe UI",
+      Roboto,
+      Helvetica,
+      Arial,
+      sans-serif;
+    font-feature-settings: "ss01", "cv11";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    background-color: hsl(var(--bg-base));
+    color: hsl(var(--fg));
+    letter-spacing: -0.005em;
+  }
+
+  body {
+    background-image:
+      radial-gradient(1100px 600px at 15% -10%, hsla(217, 92%, 30%, 0.22), transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, hsla(280, 80%, 35%, 0.18), transparent 55%),
+      radial-gradient(700px 500px at 50% 110%, hsla(195, 90%, 30%, 0.12), transparent 60%);
+    background-attachment: fixed;
+    min-height: 100vh;
+  }
+
+  /* tighter, more refined headings */
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.025em;
+  }
+
+  /* iOS-style native scrollbar */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: hsl(var(--border-strong));
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: hsl(var(--fg-subtle));
+    background-clip: padding-box;
+    border: 2px solid transparent;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  /* selection */
+  ::selection {
+    background: hsla(217, 92%, 64%, 0.35);
+    color: hsl(var(--fg));
+  }
+}
+
+@layer components {
+  .glass {
+    background: linear-gradient(
+      135deg,
+      hsla(220, 30%, 24%, 0.55) 0%,
+      hsla(220, 30%, 14%, 0.55) 100%
+    );
+    backdrop-filter: saturate(180%) blur(24px);
+    -webkit-backdrop-filter: saturate(180%) blur(24px);
+    border: 1px solid hsla(0, 0%, 100%, 0.07);
+    box-shadow:
+      0 1px 0 hsla(0, 0%, 100%, 0.05) inset,
+      0 12px 40px -12px hsla(220, 60%, 4%, 0.5);
+  }
+
+  .glass-strong {
+    background: linear-gradient(
+      135deg,
+      hsla(220, 30%, 26%, 0.72) 0%,
+      hsla(220, 30%, 16%, 0.72) 100%
+    );
+    backdrop-filter: saturate(200%) blur(32px);
+    -webkit-backdrop-filter: saturate(200%) blur(32px);
+    border: 1px solid hsla(0, 0%, 100%, 0.09);
+    box-shadow:
+      0 1px 0 hsla(0, 0%, 100%, 0.06) inset,
+      0 20px 60px -20px hsla(220, 60%, 4%, 0.6);
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.25rem 0.7rem;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    letter-spacing: 0.02em;
+    border: 1px solid hsla(0, 0%, 100%, 0.08);
+    background: hsla(0, 0%, 100%, 0.04);
+  }
+
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.6rem 1.1rem;
+    border-radius: 0.85rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: hsl(var(--accent-foreground));
+    background: linear-gradient(180deg, hsl(var(--accent-strong)) 0%, hsl(var(--accent)) 100%);
+    box-shadow:
+      0 1px 0 hsla(0, 0%, 100%, 0.25) inset,
+      0 8px 24px -8px hsla(217, 92%, 50%, 0.6);
+    transition:
+      transform 120ms ease,
+      box-shadow 120ms ease,
+      filter 120ms ease;
+  }
+  .btn-primary:hover {
+    filter: brightness(1.06);
+    transform: translateY(-1px);
+  }
+  .btn-primary:active {
+    transform: translateY(0);
+    filter: brightness(0.96);
+  }
+  .btn-primary:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  .btn-ghost {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.55rem 1rem;
+    border-radius: 0.85rem;
+    font-size: 0.875rem;
+    color: hsl(var(--fg));
+    border: 1px solid hsla(0, 0%, 100%, 0.08);
+    background: hsla(0, 0%, 100%, 0.03);
+    transition: background 120ms ease, border-color 120ms ease;
+  }
+  .btn-ghost:hover {
+    background: hsla(0, 0%, 100%, 0.07);
+    border-color: hsla(0, 0%, 100%, 0.14);
+  }
+
+  /* prose tweaks for markdown */
+  .prose-os {
+    color: hsl(var(--fg));
+    line-height: 1.7;
+    font-size: 0.95rem;
+  }
+  .prose-os h1,
+  .prose-os h2,
+  .prose-os h3 {
+    color: hsl(var(--fg));
+    font-weight: 600;
+    margin-top: 1.5em;
+    margin-bottom: 0.6em;
+    letter-spacing: -0.02em;
+  }
+  .prose-os h1 { font-size: 1.5rem; }
+  .prose-os h2 { font-size: 1.2rem; }
+  .prose-os h3 { font-size: 1.05rem; }
+  .prose-os p { margin: 0.75em 0; }
+  .prose-os ul,
+  .prose-os ol { margin: 0.6em 0 0.6em 1.2em; }
+  .prose-os li { margin: 0.25em 0; }
+  .prose-os code {
+    background: hsla(0, 0%, 100%, 0.07);
+    padding: 0.15em 0.4em;
+    border-radius: 6px;
+    font-size: 0.85em;
+  }
+  .prose-os pre {
+    background: hsla(220, 40%, 6%, 0.7);
+    border: 1px solid hsla(0, 0%, 100%, 0.08);
+    padding: 0.9em 1em;
+    border-radius: 12px;
+    overflow-x: auto;
+    margin: 0.8em 0;
+  }
+  .prose-os pre code {
+    background: transparent;
+    padding: 0;
+    font-size: 0.85em;
+  }
+  .prose-os a {
+    color: hsl(var(--accent-strong));
+    text-decoration: none;
+    border-bottom: 1px solid hsla(217, 92%, 64%, 0.4);
+  }
+  .prose-os a:hover {
+    border-bottom-color: hsl(var(--accent-strong));
+  }
+  .prose-os blockquote {
+    border-left: 3px solid hsl(var(--accent));
+    padding-left: 1em;
+    color: hsl(var(--fg-muted));
+    margin: 0.8em 0;
+  }
+  .prose-os hr {
+    border: none;
+    border-top: 1px solid hsla(0, 0%, 100%, 0.08);
+    margin: 1.5em 0;
+  }
+}
