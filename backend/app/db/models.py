@@ -10,16 +10,37 @@ class Base(DeclarativeBase):
     pass
 
 
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    email: Mapped[str] = mapped_column(String(320), unique=True, index=True, nullable=False)
+    password_hash: Mapped[str] = mapped_column(String(256), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    sessions: Mapped[list["ResearchSession"]] = relationship(back_populates="user")
+
+
 class ResearchSession(Base):
     __tablename__ = "research_sessions"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
+    )
     query: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="pending")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    user: Mapped["User | None"] = relationship(back_populates="sessions")
 
     report: Mapped["Report | None"] = relationship(
         back_populates="session", uselist=False, cascade="all, delete-orphan"
@@ -103,6 +124,12 @@ async def init_models() -> None:
 
 
 _SCHEMA_PATCHES: list[str] = [
-    # added in Phase 2 — citations JSONB column on reports
+    # Phase 2 — citations JSONB column on reports
     "ALTER TABLE reports ADD COLUMN IF NOT EXISTS citations JSONB",
+    # Phase 6 (auth) — user_id on research_sessions (nullable so pre-auth rows survive).
+    # The users table is created by `create_all` above; this just adds the FK column.
+    "ALTER TABLE research_sessions ADD COLUMN IF NOT EXISTS user_id UUID "
+    "REFERENCES users(id) ON DELETE CASCADE",
+    "CREATE INDEX IF NOT EXISTS ix_research_sessions_user_id "
+    "ON research_sessions (user_id)",
 ]

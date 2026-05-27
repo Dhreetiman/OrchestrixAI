@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <defs>
+    <linearGradient id="orchestrix-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7aa5ff"/>
+      <stop offset="100%" stop-color="#4079f0"/>
+    </linearGradient>
+  </defs>
+  <rect width="32" height="32" rx="7" fill="url(#orchestrix-bg)"/>
+  <!-- Four-pointed star (sparkle), echoing the in-app brand mark -->
+  <path d="M16 5.5 L18.2 13.8 L26.5 16 L18.2 18.2 L16 26.5 L13.8 18.2 L5.5 16 L13.8 13.8 Z"
+        fill="#ffffff"/>
+  <!-- Tiny accent sparkle, top-right -->
+  <path d="M24 7 L24.7 8.6 L26.3 9.3 L24.7 10 L24 11.6 L23.3 10 L21.7 9.3 L23.3 8.6 Z"
+        fill="#ffffff" fill-opacity="0.85"/>
+</svg>

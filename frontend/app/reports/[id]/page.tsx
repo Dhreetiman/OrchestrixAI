@@ -2,20 +2,30 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { Copy } from "lucide-react";
+import { Copy, Download } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
+import { AuthGuard } from "@/components/AuthGuard";
 import { GlassCard } from "@/components/GlassCard";
-import { fetchReport } from "@/services/api";
+import { downloadReportPdf, fetchReport } from "@/services/api";
 
 export default function ReportViewerPage() {
+  return (
+    <AuthGuard>
+      <ReportViewer />
+    </AuthGuard>
+  );
+}
+
+function ReportViewer() {
   const params = useParams<{ id: string }>();
   const id = params?.id;
   const [copied, setCopied] = useState(false);
+  const [downloading, setDownloading] = useState(false);
 
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ["report", id],
@@ -28,6 +38,18 @@ export default function ReportViewerPage() {
     await navigator.clipboard.writeText(data.content);
     setCopied(true);
     setTimeout(() => setCopied(false), 1600);
+  };
+
+  const onDownloadPdf = async () => {
+    if (!id || !data) return;
+    setDownloading(true);
+    try {
+      await downloadReportPdf(id, data.query);
+    } catch (e) {
+      console.error("pdf download failed", e);
+    } finally {
+      setDownloading(false);
+    }
   };
 
   return (
@@ -49,7 +71,13 @@ export default function ReportViewerPage() {
             </p>
           )}
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          {data && (
+            <button onClick={onDownloadPdf} disabled={downloading} className="btn-ghost">
+              <Download className="h-3.5 w-3.5" />
+              {downloading ? "…" : "Download PDF"}
+            </button>
+          )}
           {data && (
             <button onClick={copy} className="btn-ghost">
               <Copy className="h-3.5 w-3.5" />

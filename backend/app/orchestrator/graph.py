@@ -1,10 +1,11 @@
+import time
 import uuid
 from datetime import datetime, timezone
 
 from langgraph.graph import END, StateGraph
 from sqlalchemy import select
 
-from app.agents.base import GraphState
+from app.agents.base import Agent, GraphState
 from app.agents.citation import CitationAgent
 from app.agents.fact_check import FactCheckAgent
 from app.agents.report_generator import ReportGeneratorAgent
@@ -12,12 +13,31 @@ from app.agents.research import ResearchAgent
 from app.agents.summarization import SummarizationAgent
 from app.agents.web_search import WebSearchAgent
 from app.core.logging import get_logger
+from app.core.metrics import AGENT_LATENCY, AGENT_RUNS, SESSIONS_FINISHED
 from app.db.models import Report, ResearchSession
 from app.db.session import SessionLocal
 from app.orchestrator.events import AgentEvent, EventType
 from app.websocket.manager import publish_event, wait_for_subscriber
 
 log = get_logger("orchestrator")
+
+
+def _instrument(agent: Agent):
+    """Wrap an agent's run() to record latency and outcome in Prometheus."""
+
+    async def run(state: GraphState) -> GraphState:
+        start = time.perf_counter()
+        try:
+            result = await agent.run(state)
+        except Exception:
+            AGENT_RUNS.labels(agent.name, "failed").inc()
+            AGENT_LATENCY.labels(agent.name).observe(time.perf_counter() - start)
+            raise
+        AGENT_RUNS.labels(agent.name, "completed").inc()
+        AGENT_LATENCY.labels(agent.name).observe(time.perf_counter() - start)
+        return result
+
+    return run
 
 
 def build_graph():
@@ -29,12 +49,12 @@ def build_graph():
     report_gen = ReportGeneratorAgent()
 
     sg: StateGraph = StateGraph(GraphState)
-    sg.add_node("research", research.run)
-    sg.add_node("web_search", web_search.run)
-    sg.add_node("summarization", summarize.run)
-    sg.add_node("fact_check", fact_check.run)
-    sg.add_node("citation", citation.run)
-    sg.add_node("report_generator", report_gen.run)
+    sg.add_node("research", _instrument(research))
+    sg.add_node("web_search", _instrument(web_search))
+    sg.add_node("summarization", _instrument(summarize))
+    sg.add_node("fact_check", _instrument(fact_check))
+    sg.add_node("citation", _instrument(citation))
+    sg.add_node("report_generator", _instrument(report_gen))
 
     sg.set_entry_point("research")
     sg.add_edge("research", "web_search")
@@ -73,6 +93,7 @@ async def run_session(session_id: str, query: str) -> None:
         final = await _graph().ainvoke(state)
     except Exception as exc:
         log.exception("session.failed", session_id=session_id)
+        SESSIONS_FINISHED.labels("failed").inc()
         await publish_event(
             AgentEvent(
                 type=EventType.SESSION_FAILED,
@@ -90,6 +111,7 @@ async def run_session(session_id: str, query: str) -> None:
     citations = final.get("citations") or []
 
     # Emit completion before persistence so the UI updates promptly even if the DB write hiccups.
+    SESSIONS_FINISHED.labels("completed").inc()
     await publish_event(
         AgentEvent(
             type=EventType.SESSION_COMPLETED,

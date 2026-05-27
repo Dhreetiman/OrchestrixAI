@@ -1,20 +1,10 @@
+import { useAuthStore } from "@/store/authStore";
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
-export type CreateSessionResponse = {
-  session_id: string;
-  status: string;
-};
-
-export type StartResearchResponse = {
-  session_id: string;
-  status: string;
-};
-
-export type ReportCitation = {
-  url: string;
-  title: string;
-  snippet?: string;
-};
+export type CreateSessionResponse = { session_id: string; status: string };
+export type StartResearchResponse = { session_id: string; status: string };
+export type ReportCitation = { url: string; title: string; snippet?: string };
 
 export type ReportPayload = {
   id: string;
@@ -35,14 +25,32 @@ export type IngestedDocument = {
   created_at: string;
 };
 
+export class AuthRequiredError extends Error {
+  constructor() {
+    super("authentication required");
+    this.name = "AuthRequiredError";
+  }
+}
+
+function authHeaders(): HeadersInit {
+  const t = useAuthStore.getState().token;
+  return t ? { Authorization: `Bearer ${t}` } : {};
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, {
     ...init,
     headers: {
       "Content-Type": "application/json",
+      ...authHeaders(),
       ...(init?.headers ?? {}),
     },
   });
+  if (res.status === 401) {
+    // Token is missing or invalid — kick the user out of the session.
+    useAuthStore.getState().clear();
+    throw new AuthRequiredError();
+  }
   if (!res.ok) {
     const body = await res.text().catch(() => "");
     throw new Error(parseError(res.status, body));
@@ -58,6 +66,34 @@ function parseError(status: number, body: string): string {
   } catch {}
   return `${status} ${body || "error"}`;
 }
+
+// ---------- auth ----------
+
+export type AuthResponse = {
+  access_token: string;
+  token_type: string;
+  user: { id: string; email: string; created_at?: string };
+};
+
+export function authRegister(email: string, password: string) {
+  return request<AuthResponse>("/auth/register", {
+    method: "POST",
+    body: JSON.stringify({ email, password }),
+  });
+}
+
+export function authLogin(email: string, password: string) {
+  return request<AuthResponse>("/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email, password }),
+  });
+}
+
+export function authMe() {
+  return request<{ id: string; email: string; created_at: string }>("/auth/me");
+}
+
+// ---------- research ----------
 
 export function createSession() {
   return request<CreateSessionResponse>("/research/sessions", {
@@ -80,6 +116,8 @@ export function fetchReport(sessionId: string) {
 export function fetchReports() {
   return request<Array<Omit<ReportPayload, "content" | "citations">>>("/reports");
 }
+
+// ---------- documents ----------
 
 export function listDocuments(sessionId: string) {
   return request<IngestedDocument[]>(`/research/${sessionId}/documents`);
@@ -105,8 +143,13 @@ export async function ingestPdf(sessionId: string, file: File): Promise<Ingested
   form.append("title", file.name);
   const res = await fetch(`${API_URL}/research/${sessionId}/documents/pdf`, {
     method: "POST",
+    headers: authHeaders(),
     body: form,
   });
+  if (res.status === 401) {
+    useAuthStore.getState().clear();
+    throw new AuthRequiredError();
+  }
   if (!res.ok) {
     const body = await res.text().catch(() => "");
     throw new Error(parseError(res.status, body));
@@ -118,4 +161,54 @@ export function deleteDocument(sessionId: string, documentId: string) {
   return request<void>(`/research/${sessionId}/documents/${documentId}`, {
     method: "DELETE",
   });
+}
+
+// ---------- stats ----------
+
+export type DashboardStats = {
+  totals: {
+    total: number;
+    completed: number;
+    failed: number;
+    running: number;
+    completion_rate: number;
+  };
+  avg_duration_seconds: number;
+  sessions_by_day: { date: string; count: number }[];
+  agent_usage: { agent: string; count: number }[];
+};
+
+export function fetchStats() {
+  return request<DashboardStats>("/stats");
+}
+
+// ---------- PDF download ----------
+// Anchor tag with href= won't carry the Authorization header. So we fetch the
+// PDF as a blob and trigger a download via createObjectURL.
+export async function downloadReportPdf(sessionId: string, queryForFilename = "report"): Promise<void> {
+  const res = await fetch(`${API_URL}/reports/${sessionId}/pdf`, {
+    headers: authHeaders(),
+  });
+  if (res.status === 401) {
+    useAuthStore.getState().clear();
+    throw new AuthRequiredError();
+  }
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    throw new Error(parseError(res.status, body));
+  }
+  const blob = await res.blob();
+  const slug = queryForFilename
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 60);
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `orchestrix-${slug || "report"}.pdf`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
 }

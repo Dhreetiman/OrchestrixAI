@@ -33,9 +33,13 @@ const KIND_ICON: Record<IngestedDocument["kind"], typeof FileText> = {
 
 export function DocumentPanel({
   sessionId,
+  ensureSessionId,
   disabled,
 }: {
   sessionId: string | null;
+  /** Called on the first ingest action to materialize a draft session. Should
+   *  resolve to the new session id and update the parent's state. */
+  ensureSessionId: () => Promise<string>;
   disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -65,12 +69,13 @@ export function DocumentPanel({
     };
   }, [sessionId]);
 
-  const handleAdd = async (action: () => Promise<IngestedDocument>) => {
-    if (!sessionId || disabled) return;
+  const handleAdd = async (action: (sid: string) => Promise<IngestedDocument>) => {
+    if (disabled) return;
     setBusy(true);
     setError(null);
     try {
-      const doc = await action();
+      const sid = sessionId ?? (await ensureSessionId());
+      const doc = await action(sid);
       setDocs((d) => [...d, doc]);
       setTextTitle("");
       setTextBody("");
@@ -135,7 +140,7 @@ export function DocumentPanel({
                     onChange={(e) => setTextTitle(e.target.value)}
                     placeholder="Title (optional)"
                     className="w-full rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-sm placeholder:text-fg-subtle focus:outline-none focus:ring-1 focus:ring-accent/40"
-                    disabled={busy || !sessionId}
+                    disabled={busy}
                   />
                   <textarea
                     value={textBody}
@@ -143,17 +148,17 @@ export function DocumentPanel({
                     placeholder="Paste any text you want the agents to consider as context…"
                     rows={4}
                     className="w-full resize-none rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-sm placeholder:text-fg-subtle focus:outline-none focus:ring-1 focus:ring-accent/40"
-                    disabled={busy || !sessionId}
+                    disabled={busy}
                   />
                   <div className="flex justify-end">
                     <button
                       type="button"
                       onClick={() =>
-                        handleAdd(() =>
-                          ingestText(sessionId!, textTitle || "Pasted text", textBody),
+                        handleAdd((sid) =>
+                          ingestText(sid, textTitle || "Pasted text", textBody),
                         )
                       }
-                      disabled={busy || !sessionId || textBody.trim().length < 10}
+                      disabled={busy || textBody.trim().length < 10}
                       className="btn-primary"
                     >
                       {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
@@ -170,13 +175,13 @@ export function DocumentPanel({
                     onChange={(e) => setUrl(e.target.value)}
                     placeholder="https://example.com/article"
                     className="w-full rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-2 text-sm placeholder:text-fg-subtle focus:outline-none focus:ring-1 focus:ring-accent/40"
-                    disabled={busy || !sessionId}
+                    disabled={busy}
                   />
                   <div className="flex justify-end">
                     <button
                       type="button"
-                      onClick={() => handleAdd(() => ingestUrl(sessionId!, url.trim()))}
-                      disabled={busy || !sessionId || !url.trim().startsWith("http")}
+                      onClick={() => handleAdd((sid) => ingestUrl(sid, url.trim()))}
+                      disabled={busy || !url.trim().startsWith("http")}
                       className="btn-primary"
                     >
                       {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Globe className="h-4 w-4" />}
@@ -193,7 +198,7 @@ export function DocumentPanel({
                     type="file"
                     accept="application/pdf"
                     className="block w-full text-sm text-fg-muted file:mr-3 file:rounded-lg file:border file:border-white/[0.08] file:bg-white/[0.03] file:px-3 file:py-1.5 file:text-fg file:hover:bg-white/[0.07]"
-                    disabled={busy || !sessionId}
+                    disabled={busy}
                     onChange={() => setError(null)}
                   />
                   <p className="text-[11px] text-fg-subtle">Max 15 MB. Text-only PDFs work best.</p>
@@ -203,9 +208,9 @@ export function DocumentPanel({
                       onClick={() => {
                         const f = fileRef.current?.files?.[0];
                         if (!f) return;
-                        handleAdd(() => ingestPdf(sessionId!, f));
+                        handleAdd((sid) => ingestPdf(sid, f));
                       }}
-                      disabled={busy || !sessionId}
+                      disabled={busy}
                       className="btn-primary"
                     >
                       {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}

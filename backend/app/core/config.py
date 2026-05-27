@@ -25,6 +25,10 @@ class Settings(BaseSettings):
     session_input_token_cap: int = 30_000
     session_output_token_cap: int = 8_000
 
+    jwt_secret: str = "change-me-in-prod-please"
+    jwt_algorithm: str = "HS256"
+    jwt_expires_minutes: int = 60 * 24 * 7  # 1 week
+
 
 @lru_cache
 def get_settings() -> Settings:

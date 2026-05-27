@@ -2,8 +2,9 @@
 
 import { motion } from "framer-motion";
 import Link from "next/link";
-import { useCallback, useEffect } from "react";
+import { useCallback } from "react";
 
+import { AuthGuard } from "@/components/AuthGuard";
 import { AgentTimeline } from "@/components/workspace/AgentTimeline";
 import { CitationPanel } from "@/components/workspace/CitationPanel";
 import { DocumentPanel } from "@/components/workspace/DocumentPanel";
@@ -18,6 +19,14 @@ import {
 } from "@/store/researchStore";
 
 export default function WorkspacePage() {
+  return (
+    <AuthGuard>
+      <Workspace />
+    </AuthGuard>
+  );
+}
+
+function Workspace() {
   const sessionId = useResearchStore((s) => s.sessionId);
   const status = useResearchStore((s) => s.status);
   const query = useResearchStore((s) => s.query);
@@ -28,19 +37,15 @@ export default function WorkspacePage() {
   const applyEvent = useResearchStore((s) => s.applyEvent);
   const reset = useResearchStore((s) => s.reset);
 
-  // Auto-create a draft session so the user can ingest docs before submitting.
-  useEffect(() => {
-    if (status !== "idle") return;
-    let cancelled = false;
-    createSession()
-      .then((res) => {
-        if (!cancelled) setDraftSession(res.session_id);
-      })
-      .catch((e) => console.error("createSession failed", e));
-    return () => {
-      cancelled = true;
-    };
-  }, [status, setDraftSession]);
+  // Create a draft session on demand (e.g. when the user attaches the first
+  // document). We avoid auto-creating on mount because navigating back and
+  // forth would otherwise pile up empty drafts in the DB.
+  const ensureSessionId = useCallback(async (): Promise<string> => {
+    if (sessionId) return sessionId;
+    const res = await createSession();
+    setDraftSession(res.session_id);
+    return res.session_id;
+  }, [sessionId, setDraftSession]);
 
   const handleSubmit = useCallback(
     async (q: string) => {
@@ -97,7 +102,11 @@ export default function WorkspacePage() {
         </div>
       </header>
 
-      <DocumentPanel sessionId={sessionId} disabled={status === "running"} />
+      <DocumentPanel
+        sessionId={sessionId}
+        ensureSessionId={ensureSessionId}
+        disabled={status === "running"}
+      />
       <QueryInput disabled={status === "running"} onSubmit={handleSubmit} />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">

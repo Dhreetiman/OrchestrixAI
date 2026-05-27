@@ -1,6 +1,20 @@
+import threading
+
 import tiktoken
 
-_ENCODER = tiktoken.get_encoding("cl100k_base")
+_ENCODER = None
+_ENCODER_LOCK = threading.Lock()
+
+
+def _encoder():
+    """Lazily fetch the tiktoken encoding. First call may hit the network,
+    so do it only when chunking actually runs (not at app import time)."""
+    global _ENCODER
+    if _ENCODER is None:
+        with _ENCODER_LOCK:
+            if _ENCODER is None:
+                _ENCODER = tiktoken.get_encoding("cl100k_base")
+    return _ENCODER
 
 
 def chunk_text(
@@ -15,7 +29,8 @@ def chunk_text(
     if overlap_tokens >= target_tokens:
         overlap_tokens = max(0, target_tokens // 5)
 
-    tokens = _ENCODER.encode(text)
+    enc = _encoder()
+    tokens = enc.encode(text)
     if not tokens:
         return []
 
@@ -25,7 +40,7 @@ def chunk_text(
         window = tokens[start : start + target_tokens]
         if not window:
             break
-        chunks.append(_ENCODER.decode(window).strip())
+        chunks.append(enc.decode(window).strip())
         if start + target_tokens >= len(tokens):
             break
     return [c for c in chunks if c]
